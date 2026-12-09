@@ -2,8 +2,19 @@ const WIDTH = 1200;
 const HEIGHT = 675;
 const MAX_PITCH = Math.PI / 4;
 const BASE_SCROLL_SPEED = 150;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+function planeTopClearance(angle) {
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  return 130 * Math.abs(sin) + 140 * Math.abs(cos) - 3 * sin - 22.5 * cos;
+}
+
+function planeBottomOffset(angle) {
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  return 3 * sin + 22.5 * cos + 130 * Math.abs(sin) + 140 * Math.abs(cos);
+}
 
 function createCloudLayer(count, minScale, maxScale, speedFactor, alpha) {
   return Array.from({ length: count }, (_, index) => {
@@ -44,6 +55,62 @@ function drawPlane(ctx, plane, sprite) {
   ctx.restore();
 }
 
+function drawHud(ctx, enginesOn) {
+  ctx.save();
+  ctx.fillStyle = "rgba(17, 51, 73, 0.72)";
+  ctx.fillRect(22, 20, 208, 58);
+  ctx.fillRect(WIDTH - 250, 20, 228, 58);
+
+  ctx.fillStyle = enginesOn ? "#fff2a8" : "#bceeff";
+  ctx.font = "700 17px ui-sans-serif, system-ui, sans-serif";
+  ctx.fillText(enginesOn ? "ENGINES ON" : "GLIDING · ENGINES OFF", 36, 44);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.font = "13px ui-sans-serif, system-ui, sans-serif";
+  ctx.fillText("E: toggle engines", 36, 65);
+  ctx.fillText("↑ / ↓  PITCH", WIDTH - 230, 55);
+  ctx.restore();
+}
+
+function drawExplosion(ctx, particles, elapsed) {
+  if (elapsed < 0.3) {
+    const progress = elapsed / 0.3;
+    const radius = 12 + progress * 68;
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.fillStyle = "#fff5bc";
+    ctx.beginPath();
+    ctx.arc(particles.centerX, particles.centerY, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const particle of particles.items) {
+    if (particle.life <= 0) continue;
+    ctx.save();
+    ctx.globalAlpha = particle.life / particle.maxLife;
+    ctx.fillStyle = particle.color;
+    ctx.beginPath();
+    ctx.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawCrashMessage(ctx) {
+  ctx.save();
+  ctx.fillStyle = "rgba(13, 38, 55, 0.84)";
+  ctx.fillRect(340, 255, 520, 154);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fff5bc";
+  ctx.font = "800 38px ui-sans-serif, system-ui, sans-serif";
+  ctx.fillText("CRASH!", WIDTH / 2, 310);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "17px ui-sans-serif, system-ui, sans-serif";
+  ctx.fillText("Press Space or Enter to fly again", WIDTH / 2, 354);
+  ctx.restore();
+}
+
 export function mount(canvas) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D is not available in this browser.");
@@ -55,11 +122,15 @@ export function mount(canvas) {
   const plane = { x: 262, y: HEIGHT * 0.49, angle: 0 };
   const distantClouds = createCloudLayer(8, 0.58, 0.9, 0.22, 0.62);
   const nearerClouds = createCloudLayer(5, 0.9, 1.28, 0.48, 0.86);
+  let enginesOn = true;
+  let crashed = false;
+  let explosionElapsed = 0;
+  let explosionParticles = { centerX: 0, centerY: 0, items: [] };
   let previousTimestamp = 0;
   let animationFrame = 0;
   let destroyed = false;
 
-  function draw(timestamp) {
+  function draw() {
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     sky.addColorStop(0, "#64c8ef");
     sky.addColorStop(1, "#c8f0fb");
@@ -68,7 +139,46 @@ export function mount(canvas) {
 
     for (const cloud of distantClouds) drawCloud(ctx, cloud);
     for (const cloud of nearerClouds) drawCloud(ctx, cloud);
-    drawPlane(ctx, plane, planeSprite);
+    if (crashed) {
+      drawExplosion(ctx, explosionParticles, explosionElapsed);
+      drawCrashMessage(ctx);
+    } else {
+      drawPlane(ctx, plane, planeSprite);
+    }
+    drawHud(ctx, enginesOn);
+  }
+
+  function crash() {
+    crashed = true;
+    explosionElapsed = 0;
+    explosionParticles.centerX = plane.x;
+    explosionParticles.centerY = plane.y + 25;
+    explosionParticles.items = Array.from({ length: 42 }, () => {
+      const angle = randomBetween(0, Math.PI * 2);
+      const speed = randomBetween(70, 300);
+      const maxLife = randomBetween(0.55, 1.35);
+      return {
+        x: explosionParticles.centerX,
+        y: explosionParticles.centerY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: randomBetween(3, 8),
+        life: maxLife,
+        maxLife,
+        color: ["#fff5bc", "#ffd04d", "#ff873d", "#f04d3f"][Math.floor(randomBetween(0, 4))],
+      };
+    });
+  }
+
+  function restart() {
+    plane.y = HEIGHT * 0.49;
+    plane.angle = 0;
+    enginesOn = true;
+    crashed = false;
+    explosionElapsed = 0;
+    explosionParticles.items = [];
+    keys.clear();
+    previousTimestamp = 0;
   }
 
   function frame(timestamp) {
@@ -76,36 +186,76 @@ export function mount(canvas) {
     const dt = previousTimestamp === 0 ? 0 : Math.min((timestamp - previousTimestamp) / 1000, 0.04);
     previousTimestamp = timestamp;
 
-    if (keys.has("ArrowUp")) {
-      plane.angle = Math.max(-MAX_PITCH, plane.angle - 1.15 * dt);
-    }
-    if (keys.has("ArrowDown")) {
-      plane.angle = Math.min(MAX_PITCH, plane.angle + 1.15 * dt);
-    }
+    if (!crashed) {
+      if (keys.has("ArrowUp")) {
+        plane.angle = Math.max(-MAX_PITCH, plane.angle - 1.15 * dt);
+      }
+      if (keys.has("ArrowDown")) {
+        plane.angle = Math.min(MAX_PITCH, plane.angle + 1.15 * dt);
+      }
 
-    const scrollSpeed = BASE_SCROLL_SPEED * (1 + (plane.angle / MAX_PITCH) * 0.16);
-    plane.y = clamp(plane.y + Math.sin(plane.angle) * 230 * dt, 100, HEIGHT - 100);
+      const scrollSpeed = BASE_SCROLL_SPEED * (enginesOn ? 1 : 0.62);
+      const glideSink = enginesOn ? 0 : 24;
+      const verticalSpeed = Math.sin(plane.angle) * (enginesOn ? 230 : 135) + glideSink;
+      const nextY = plane.y + verticalSpeed * dt;
+      plane.y = Math.max(planeTopClearance(plane.angle), nextY);
 
-    for (const cloud of [...distantClouds, ...nearerClouds]) {
-      cloud.x -= scrollSpeed * cloud.speedFactor * dt;
-      if (cloud.x < -110 * cloud.scale) {
-        cloud.x = WIDTH + randomBetween(90, 300);
-        cloud.y = randomBetween(55, HEIGHT - 55);
+      if (plane.y + planeBottomOffset(plane.angle) >= HEIGHT) {
+        plane.y = HEIGHT - planeBottomOffset(plane.angle);
+        crash();
+      }
+
+      if (!crashed) {
+        for (const cloud of [...distantClouds, ...nearerClouds]) {
+          cloud.x -= scrollSpeed * cloud.speedFactor * dt;
+          if (cloud.x < -110 * cloud.scale) {
+            cloud.x = WIDTH + randomBetween(90, 300);
+            cloud.y = randomBetween(55, HEIGHT - 55);
+          }
+        }
       }
     }
 
-    draw(timestamp);
+    if (crashed) {
+      explosionElapsed += dt;
+      for (const particle of explosionParticles.items) {
+        if (particle.life <= 0) continue;
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vy += 150 * dt;
+        particle.life -= dt;
+      }
+    }
+
+    draw();
     animationFrame = window.requestAnimationFrame(frame);
   }
 
   function keyDown(event) {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (crashed) {
+      if (key === " " || key === "enter") {
+        event.preventDefault();
+        restart();
+      }
+      return;
+    }
+
+    if (key === "e") {
+      event.preventDefault();
+      if (!keys.has(key)) enginesOn = !enginesOn;
+      keys.add(key);
+      return;
+    }
+
+    if (key !== "ArrowUp" && key !== "ArrowDown") return;
     event.preventDefault();
-    keys.add(event.key);
+    keys.add(key);
   }
 
   function keyUp(event) {
-    keys.delete(event.key);
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    keys.delete(key);
   }
 
   function clearKeys() {
@@ -115,7 +265,7 @@ export function mount(canvas) {
   window.addEventListener("keydown", keyDown, { passive: false });
   window.addEventListener("keyup", keyUp);
   window.addEventListener("blur", clearKeys);
-  draw(0);
+  draw();
   animationFrame = window.requestAnimationFrame(frame);
 
   return {
