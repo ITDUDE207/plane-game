@@ -6,6 +6,8 @@ const GROUND_HEIGHT = 82;
 const GROUND_Y = HEIGHT - GROUND_HEIGHT;
 const GROUND_PATTERN_WIDTH = 182;
 const GROUND_BLADE_SPACING = 26;
+const MAX_FUEL = 100;
+const FUEL_USE_PER_SECOND = 5;
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 
 // Local-space convex hull of the visible pixels in plane.png at its drawn size.
@@ -101,10 +103,11 @@ function drawGround(ctx, offset) {
   }
 }
 
-function drawHud(ctx, enginesOn) {
+function drawHud(ctx, enginesOn, fuel) {
   ctx.save();
   ctx.fillStyle = "rgba(17, 51, 73, 0.72)";
   ctx.fillRect(22, 20, 208, 58);
+  ctx.fillRect(WIDTH / 2 - 145, 20, 290, 58);
   ctx.fillRect(WIDTH - 250, 20, 228, 58);
 
   ctx.fillStyle = enginesOn ? "#fff2a8" : "#bceeff";
@@ -115,6 +118,17 @@ function drawHud(ctx, enginesOn) {
   ctx.font = "13px ui-sans-serif, system-ui, sans-serif";
   ctx.fillText("E: toggle engines", 36, 65);
   ctx.fillText("↑ / ↓  PITCH", WIDTH - 230, 55);
+
+  const fuelRatio = fuel / MAX_FUEL;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.textAlign = "left";
+  ctx.fillText("FUEL", WIDTH / 2 - 128, 42);
+  ctx.textAlign = "right";
+  ctx.fillText(`${Math.ceil(fuel)}%`, WIDTH / 2 + 128, 42);
+  ctx.fillStyle = "rgba(4, 28, 42, 0.62)";
+  ctx.fillRect(WIDTH / 2 - 128, 50, 256, 10);
+  ctx.fillStyle = fuelRatio > 0.5 ? "#8fe388" : fuelRatio > 0.2 ? "#ffd166" : "#ff786b";
+  ctx.fillRect(WIDTH / 2 - 128, 50, 256 * fuelRatio, 10);
   ctx.restore();
 }
 
@@ -169,6 +183,7 @@ export function mount(canvas) {
   const distantClouds = createCloudLayer(8, 0.58, 0.9, 0.22, 0.62);
   const nearerClouds = createCloudLayer(5, 0.9, 1.28, 0.48, 0.86);
   let enginesOn = true;
+  let fuel = MAX_FUEL;
   let crashed = false;
   let groundOffset = 0;
   let explosionElapsed = 0;
@@ -193,7 +208,7 @@ export function mount(canvas) {
     }
     drawGround(ctx, groundOffset);
     if (crashed) drawCrashMessage(ctx);
-    drawHud(ctx, enginesOn);
+    drawHud(ctx, enginesOn, fuel);
   }
 
   function crash() {
@@ -222,6 +237,7 @@ export function mount(canvas) {
     plane.y = HEIGHT * 0.49;
     plane.angle = 0;
     enginesOn = true;
+    fuel = MAX_FUEL;
     crashed = false;
     explosionElapsed = 0;
     explosionParticles.items = [];
@@ -242,10 +258,15 @@ export function mount(canvas) {
         plane.angle = Math.min(MAX_PITCH, plane.angle + 1.15 * dt);
       }
 
+      if (enginesOn) {
+        fuel = Math.max(0, fuel - FUEL_USE_PER_SECOND * dt);
+        if (fuel === 0) enginesOn = false;
+      }
+
       const scrollSpeed = BASE_SCROLL_SPEED * (enginesOn ? 1 : 0.62);
       groundOffset = (groundOffset + scrollSpeed * dt) % GROUND_PATTERN_WIDTH;
-      const glideSink = enginesOn ? 0 : 24;
-      const verticalSpeed = Math.sin(plane.angle) * (enginesOn ? 230 : 135) + glideSink;
+      const glideSink = enginesOn ? 0 : 36;
+      const verticalSpeed = Math.sin(plane.angle) * (enginesOn ? 230 : 78) + glideSink;
       const nextY = plane.y + verticalSpeed * dt;
       const verticalBounds = planeVerticalBounds(plane.angle);
       plane.y = Math.max(verticalBounds.topClearance, nextY);
@@ -293,7 +314,7 @@ export function mount(canvas) {
 
     if (key === "e") {
       event.preventDefault();
-      if (!keys.has(key)) enginesOn = !enginesOn;
+      if (!keys.has(key)) enginesOn = !enginesOn && fuel > 0;
       keys.add(key);
       return;
     }
