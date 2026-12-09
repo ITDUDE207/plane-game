@@ -17,8 +17,8 @@ const PROGRESS_STORAGE_KEY = "skyward-run-progress-v1";
 const DIVE_ANGLE = 0.34;
 const STEER_SPEED = 260;
 const LANDED_REFUEL_PER_SECOND = 6;
-const MAX_SAFE_LANDING_SPEED = 75;
-const MAX_SAFE_LANDING_ANGLE = 0.22;
+const MAX_SAFE_LANDING_SPEED = 32;
+const MAX_SAFE_LANDING_ANGLE = 0.12;
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 
 function loadProgress() {
@@ -506,7 +506,7 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
           && !stalling
           && !diving
           && Math.abs(plane.angle) <= MAX_SAFE_LANDING_ANGLE
-          && verticalSpeed >= -8
+          && verticalSpeed >= 5
           && verticalSpeed <= MAX_SAFE_LANDING_SPEED;
         if (safeTouchdown) {
           landed = true;
