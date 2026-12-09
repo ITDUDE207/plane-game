@@ -2,6 +2,8 @@ const WIDTH = 1200;
 const HEIGHT = 675;
 const MAX_PITCH = Math.PI / 4;
 const BASE_SCROLL_SPEED = 150;
+const GROUND_HEIGHT = 82;
+const GROUND_Y = HEIGHT - GROUND_HEIGHT;
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 
 function planeTopClearance(angle) {
@@ -53,6 +55,29 @@ function drawPlane(ctx, plane, sprite) {
   ctx.rotate(plane.angle);
   ctx.drawImage(sprite, -127, -117.5, 260, 280);
   ctx.restore();
+}
+
+function drawGround(ctx) {
+  const ground = ctx.createLinearGradient(0, GROUND_Y, 0, HEIGHT);
+  ground.addColorStop(0, "#75c957");
+  ground.addColorStop(0.16, "#4d9848");
+  ground.addColorStop(0.18, "#89633d");
+  ground.addColorStop(1, "#60452f");
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, GROUND_Y, WIDTH, GROUND_HEIGHT);
+
+  ctx.fillStyle = "#a2df68";
+  ctx.fillRect(0, GROUND_Y, WIDTH, 5);
+  ctx.strokeStyle = "rgba(225, 255, 172, 0.78)";
+  ctx.lineWidth = 2;
+  for (let x = 10; x < WIDTH; x += 26) {
+    const bladeHeight = 3 + (x * 7) % 7;
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y + 7);
+    ctx.lineTo(x + 2, GROUND_Y + 7 - bladeHeight);
+    ctx.lineTo(x + 5, GROUND_Y + 7);
+    ctx.stroke();
+  }
 }
 
 function drawHud(ctx, enginesOn) {
@@ -141,10 +166,11 @@ export function mount(canvas) {
     for (const cloud of nearerClouds) drawCloud(ctx, cloud);
     if (crashed) {
       drawExplosion(ctx, explosionParticles, explosionElapsed);
-      drawCrashMessage(ctx);
     } else {
       drawPlane(ctx, plane, planeSprite);
     }
+    drawGround(ctx);
+    if (crashed) drawCrashMessage(ctx);
     drawHud(ctx, enginesOn);
   }
 
@@ -152,7 +178,7 @@ export function mount(canvas) {
     crashed = true;
     explosionElapsed = 0;
     explosionParticles.centerX = plane.x;
-    explosionParticles.centerY = plane.y + 25;
+    explosionParticles.centerY = GROUND_Y - 25;
     explosionParticles.items = Array.from({ length: 42 }, () => {
       const angle = randomBetween(0, Math.PI * 2);
       const speed = randomBetween(70, 300);
@@ -200,8 +226,8 @@ export function mount(canvas) {
       const nextY = plane.y + verticalSpeed * dt;
       plane.y = Math.max(planeTopClearance(plane.angle), nextY);
 
-      if (plane.y + planeBottomOffset(plane.angle) >= HEIGHT) {
-        plane.y = HEIGHT - planeBottomOffset(plane.angle);
+      if (plane.y + planeBottomOffset(plane.angle) >= GROUND_Y) {
+        plane.y = GROUND_Y - planeBottomOffset(plane.angle);
         crash();
       }
 
