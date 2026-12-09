@@ -335,6 +335,51 @@ textarea.anvil-text-area:disabled,
   overflow-wrap: anywhere;
 }
 
+.page-main {
+  width: min(1240px, calc(100% - 40px));
+  padding-top: 30px;
+  padding-bottom: 48px;
+}
+
+.flight-game-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.flight-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(36, 104, 145, 0.14);
+  border-radius: 20px;
+  background: #84d9f4;
+  box-shadow: 0 22px 55px rgba(36, 91, 126, 0.17), 0 3px 10px rgba(36, 91, 126, 0.08);
+  isolation: isolate;
+}
+
+.flight-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  outline: none;
+}
+
+.flight-canvas:focus-visible {
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.92);
+}
+
+@media (max-width: 700px) {
+  .page-main {
+    width: calc(100% - 24px);
+    padding-top: 22px;
+  }
+
+  .flight-stage {
+    border-radius: 14px;
+  }
+}
+
 .anvil-notification-title {
   display: block;
 }
