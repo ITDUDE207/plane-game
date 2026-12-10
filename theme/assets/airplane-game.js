@@ -22,7 +22,34 @@ const ROLLOUT_DECELERATION = 60;
 const ROLLOUT_STOP_SPEED = 1;
 const MAX_SAFE_LANDING_SPEED = 32;
 const MAX_SAFE_LANDING_ANGLE = 0.12;
+const AIRCRAFT_PART_MAX_HP = 100;
+const AIRCRAFT_PARTS = Object.freeze([
+  "fuselage",
+  "cockpit",
+  "engine",
+  "propeller",
+  "fuelTank",
+  "fuelLines",
+  "leftWing",
+  "rightWing",
+  "ailerons",
+  "horizontalStabilizer",
+  "verticalStabilizer",
+  "elevator",
+  "rudder",
+  "flightControls",
+  "leftLandingGear",
+  "rightLandingGear",
+  "brakes",
+]);
 const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+function createAircraftParts() {
+  return Object.fromEntries(AIRCRAFT_PARTS.map((part) => [part, {
+    hp: AIRCRAFT_PART_MAX_HP,
+    maxHp: AIRCRAFT_PART_MAX_HP,
+  }]));
+}
 
 function loadProgress() {
   const storedProgress = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
@@ -304,7 +331,7 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
   const activeTouchPointers = new Map();
   const pointersByTouchKey = new Map();
   const restartTouchButton = touchControls.querySelector('[data-action="restart"]');
-  const plane = { x: 262, y: HEIGHT * 0.49, angle: 0 };
+  const plane = { x: 262, y: HEIGHT * 0.49, angle: 0, parts: createAircraftParts() };
   const distantClouds = createCloudLayer(8, 0.58, 0.9, 0.22, 0.62);
   const nearerClouds = createCloudLayer(5, 0.9, 1.28, 0.48, 0.86);
   let enginesOn = true;
