@@ -443,6 +443,113 @@ textarea.anvil-text-area:disabled,
   display: none;
 }
 
+.flight-touch-controls {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.flight-touch-pad,
+.flight-touch-actions {
+  position: absolute;
+  bottom: clamp(12px, 3vh, 28px);
+  display: grid;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.flight-touch-pad {
+  left: clamp(12px, 3vw, 30px);
+  grid-template-columns: repeat(3, clamp(48px, 6vw, 64px));
+  grid-template-rows: repeat(2, clamp(48px, 6vw, 64px));
+  grid-template-areas: ". up ." "left down right";
+}
+
+.flight-touch-actions {
+  right: clamp(12px, 3vw, 30px);
+  grid-template-columns: repeat(2, clamp(54px, 7vw, 68px));
+  grid-auto-rows: clamp(48px, 6vh, 58px);
+}
+
+.flight-touch-button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  background: rgba(13, 42, 59, 0.76);
+  color: #ffffff;
+  font: 800 clamp(15px, 2.4vw, 24px) ui-sans-serif, system-ui, sans-serif;
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 3px 10px rgba(4, 28, 42, 0.35);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.flight-touch-up {
+  grid-area: up;
+}
+
+.flight-touch-left {
+  grid-area: left;
+}
+
+.flight-touch-down {
+  grid-area: down;
+}
+
+.flight-touch-right {
+  grid-area: right;
+}
+
+.flight-touch-action {
+  border-radius: 12px;
+  font-size: clamp(9px, 1.5vw, 13px);
+  letter-spacing: 0.03em;
+}
+
+.flight-touch-button:active {
+  transform: scale(0.94);
+  background: rgba(49, 106, 130, 0.94);
+}
+
+.flight-touch-button:focus-visible {
+  outline: 3px solid #fff5bc;
+  outline-offset: 2px;
+}
+
+.flight-touch-controls button[hidden] {
+  display: none;
+}
+
+.flight-touch-controls.is-menu-open .flight-touch-pad {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.flight-touch-controls.is-menu-open .flight-touch-actions {
+  grid-template-columns: clamp(54px, 7vw, 68px);
+}
+
+.flight-touch-controls.is-menu-open .flight-touch-actions button:not([data-action="menu"]) {
+  display: none;
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
+  .flight-touch-controls {
+    display: block;
+  }
+}
+
 .anvil-notification-title {
   display: block;
 }

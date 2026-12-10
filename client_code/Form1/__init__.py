@@ -24,6 +24,7 @@ class Form1(Form1Template):
       self.dom_nodes["efficiency_button"],
       self.dom_nodes["wings_button"],
       self.dom_nodes["tank_button"],
+      self.dom_nodes["touch_controls"],
     )
 
   def _refuel_button_click(self, event):

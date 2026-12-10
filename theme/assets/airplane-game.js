@@ -291,7 +291,7 @@ function drawFlightMenu(ctx, crashed, fuel, fuelCapacity, coins) {
   ctx.restore();
 }
 
-export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankButton) {
+export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankButton, touchControls) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D is not available in this browser.");
 
@@ -300,6 +300,10 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
   planeSprite.src = "./_/theme/plane.png";
 
   const keys = new Set();
+  const touchKeys = new Set();
+  const activeTouchPointers = new Map();
+  const pointersByTouchKey = new Map();
+  const restartTouchButton = touchControls.querySelector('[data-action="restart"]');
   const plane = { x: 262, y: HEIGHT * 0.49, angle: 0 };
   const distantClouds = createCloudLayer(8, 0.58, 0.9, 0.22, 0.62);
   const nearerClouds = createCloudLayer(5, 0.9, 1.28, 0.48, 0.86);
@@ -357,8 +361,93 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
     tankButton.disabled = tankPurchased || coins < EXTENDED_TANK_COST;
   }
 
+  function isPressed(key) {
+    return keys.has(key) || touchKeys.has(key);
+  }
+
+  function clearTouchKeys() {
+    touchKeys.clear();
+    activeTouchPointers.clear();
+    pointersByTouchKey.clear();
+  }
+
+  function clearAllKeys() {
+    keys.clear();
+    clearTouchKeys();
+  }
+
+  function toggleEngine() {
+    enginesOn = !enginesOn && fuel > 0;
+  }
+
+  function toggleLandingGear() {
+    if (!landed && !rollingOut) landingGearDown = !landingGearDown;
+  }
+
+  function toggleFlightMenu() {
+    setMenuOpen(!menuOpen);
+    clearAllKeys();
+  }
+
+  function touchHoldButton(event) {
+    const button = event.target.closest?.("[data-hold]");
+    return button && touchControls.contains(button) ? button : null;
+  }
+
+  function touchActionButton(event) {
+    const button = event.target.closest?.("[data-action]");
+    return button && touchControls.contains(button) ? button : null;
+  }
+
+  function touchPointerDown(event) {
+    const button = touchHoldButton(event);
+    if (!button || menuOpen || crashed || (event.pointerType === "mouse" && event.button !== 0)) return;
+    event.preventDefault();
+    const key = button.dataset.hold;
+    const pointerIds = pointersByTouchKey.get(key) || new Set();
+    pointerIds.add(event.pointerId);
+    pointersByTouchKey.set(key, pointerIds);
+    activeTouchPointers.set(event.pointerId, key);
+    touchKeys.add(key);
+    button.setPointerCapture(event.pointerId);
+  }
+
+  function touchPointerEnd(event) {
+    const key = activeTouchPointers.get(event.pointerId);
+    if (key === undefined) return;
+    activeTouchPointers.delete(event.pointerId);
+    const pointerIds = pointersByTouchKey.get(key);
+    if (!pointerIds) return;
+    pointerIds.delete(event.pointerId);
+    if (pointerIds.size === 0) {
+      pointersByTouchKey.delete(key);
+      touchKeys.delete(key);
+    }
+  }
+
+  function touchActionClick(event) {
+    const button = touchActionButton(event);
+    if (!button) return;
+    event.preventDefault();
+    switch (button.dataset.action) {
+      case "engine":
+        if (!menuOpen && !crashed) toggleEngine();
+        break;
+      case "gear":
+        if (!menuOpen && !crashed) toggleLandingGear();
+        break;
+      case "menu":
+        toggleFlightMenu();
+        break;
+      case "restart":
+        if (crashed) restart();
+        break;
+    }
+  }
+
   function setMenuOpen(open) {
     menuOpen = open;
+    touchControls.classList.toggle("is-menu-open", open);
     for (const button of menuButtons) button.hidden = !open;
     if (open) updateMenuButtons();
   }
@@ -399,6 +488,8 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
 
   function crash() {
     crashed = true;
+    clearAllKeys();
+    restartTouchButton.hidden = false;
     explosionElapsed = 0;
     explosionParticles.centerX = plane.x;
     explosionParticles.centerY = GROUND_Y - 25;
@@ -436,7 +527,8 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
     crashed = false;
     explosionElapsed = 0;
     explosionParticles.items = [];
-    keys.clear();
+    clearAllKeys();
+    restartTouchButton.hidden = true;
     setMenuOpen(false);
     previousTimestamp = 0;
   }
@@ -465,7 +557,7 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
     }
 
     if (!crashed && landed) {
-      const takeoffRequested = keys.has("ArrowUp") || keys.has("w");
+      const takeoffRequested = isPressed("ArrowUp") || isPressed("w");
       if (!menuOpen && enginesOn && fuel > 0 && takeoffRequested) {
         landed = false;
         landingGearDown = false;
@@ -479,14 +571,14 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
     }
 
     if (!crashed && !menuOpen && !landed && !rollingOut) {
-      if (keys.has("ArrowUp") || keys.has("w")) {
+      if (isPressed("ArrowUp") || isPressed("w")) {
         plane.angle = Math.max(-MAX_PITCH, plane.angle - 1.15 * dt);
       }
-      if (keys.has("ArrowDown") || keys.has("s")) {
+      if (isPressed("ArrowDown") || isPressed("s")) {
         plane.angle = Math.min(MAX_PITCH, plane.angle + 1.15 * dt);
       }
-      if (keys.has("a")) plane.x -= STEER_SPEED * dt;
-      if (keys.has("d")) plane.x += STEER_SPEED * dt;
+      if (isPressed("a")) plane.x -= STEER_SPEED * dt;
+      if (isPressed("d")) plane.x += STEER_SPEED * dt;
       plane.x = Math.max(90, Math.min(WIDTH - 90, plane.x));
 
       const stallAngle = enginesOn ? -0.64 : wingsPurchased ? -0.54 : -0.4;
@@ -555,7 +647,7 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
           stalling = false;
           plane.angle = 0;
           plane.y = GROUND_Y - planeVerticalBounds(plane.angle).bottomOffset - 10;
-          keys.clear();
+          clearAllKeys();
           updateMenuButtons();
         } else {
           plane.y = GROUND_Y - verticalBounds.bottomOffset;
@@ -593,8 +685,7 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (key === "m" && !event.repeat) {
       event.preventDefault();
-      setMenuOpen(!menuOpen);
-      keys.clear();
+      toggleFlightMenu();
       return;
     }
     if (menuOpen) {
@@ -617,14 +708,14 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
 
     if (key === "e") {
       event.preventDefault();
-      if (!keys.has(key)) enginesOn = !enginesOn && fuel > 0;
+      if (!keys.has(key)) toggleEngine();
       keys.add(key);
       return;
     }
 
     if (key === "g" && !event.repeat) {
       event.preventDefault();
-      if (!landed && !rollingOut) landingGearDown = !landingGearDown;
+      toggleLandingGear();
       return;
     }
 
@@ -639,9 +730,19 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
   }
 
   function clearKeys() {
-    keys.clear();
+    clearAllKeys();
   }
 
+  function preventTouchContextMenu(event) {
+    event.preventDefault();
+  }
+
+  touchControls.addEventListener("pointerdown", touchPointerDown);
+  touchControls.addEventListener("pointerup", touchPointerEnd);
+  touchControls.addEventListener("pointercancel", touchPointerEnd);
+  touchControls.addEventListener("lostpointercapture", touchPointerEnd);
+  touchControls.addEventListener("click", touchActionClick);
+  touchControls.addEventListener("contextmenu", preventTouchContextMenu);
   window.addEventListener("keydown", keyDown, { passive: false });
   window.addEventListener("keyup", keyUp);
   window.addEventListener("blur", clearKeys);
@@ -697,8 +798,14 @@ export function mount(canvas, refuelButton, efficiencyButton, wingsButton, tankB
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("blur", clearKeys);
+      touchControls.removeEventListener("pointerdown", touchPointerDown);
+      touchControls.removeEventListener("pointerup", touchPointerEnd);
+      touchControls.removeEventListener("pointercancel", touchPointerEnd);
+      touchControls.removeEventListener("lostpointercapture", touchPointerEnd);
+      touchControls.removeEventListener("click", touchActionClick);
+      touchControls.removeEventListener("contextmenu", preventTouchContextMenu);
       for (const button of menuButtons) button.hidden = true;
-      keys.clear();
+      clearAllKeys();
     },
   };
 }
